@@ -15,10 +15,13 @@ def _fetch(args) -> None:
     elif args.source == "coinalyze":
         from .data import coinalyze
 
+        from .data import venues
+
         for sym in args.symbol.split(","):
             for interval in ("1hour", "daily"):
                 for kind in ("liq", "oi"):
                     coinalyze.update(f"{sym.upper()}_PERP.A", interval, kind)
+            venues.update(sym.upper(), ("1hour", "daily"))  # Bybit + OKX liquidations (fitting target)
 
 
 def main(argv=None) -> None:
