@@ -50,8 +50,10 @@ def main(argv=None) -> None:
     f = sub.add_parser("fetch", help="download market data into $LIQUIDUS_DATA (default ./data)")
     f.add_argument("source", choices=["binance", "coinalyze", "chd"])
     f.add_argument("--symbol", default="BTCUSDT", help="comma-separated, e.g. BTCUSDT,ETHUSDT")
-    f.add_argument("--start", default="2025-07-01", help="first UTC day (Binance only)")
-    f.add_argument("--intervals", default="1h,1m", help="Binance candle intervals")
+    f.add_argument("--start", default="2019-09-01", help="first UTC day (Binance only; the archive starts at listing)")
+    f.add_argument(
+        "--intervals", default="1h,5m", help="Binance candle intervals (1m is optional: finer intrahour detail)"
+    )
     f.add_argument("--no-oi", action="store_true", help="skip open interest (Binance only)")
     f.add_argument("--end", default=None, help="last UTC day (chd only; default yesterday)")
 
