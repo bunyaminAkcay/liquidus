@@ -38,7 +38,7 @@ def _evaluate(args) -> None:
     sets = {"holdout": raw.get("holdout_coins", []), "fit": raw.get("fit_coins", [])}
     sets["all"] = sets["fit"] + sets["holdout"]
     coins = sets.get(args.coins) or [c.strip().upper() for c in args.coins.split(",")]
-    res = evaluate.run(coins, args.start, args.end, args.model, args.jobs, not args.no_bootstrap)
+    res = evaluate.run(coins, args.start, args.end, args.model, args.jobs, not args.no_bootstrap, args.liq_lag)
     print(evaluate.format_table(res))
     if args.out:
         evaluate.save(res, args.out)
@@ -69,6 +69,7 @@ def main(argv=None) -> None:
     e.add_argument("--jobs", type=int, default=1)
     e.add_argument("--no-bootstrap", action="store_true")
     e.add_argument("--out", default=None, help="write the full result (JSON)")
+    e.add_argument("--liq-lag", type=int, default=0, help="sensitivity: liquidation input from N hours earlier")
     args = ap.parse_args(argv)
     if args.cmd == "fetch":
         _fetch(args)

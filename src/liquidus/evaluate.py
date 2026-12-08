@@ -73,9 +73,12 @@ def sweeps(model, symbol: str, d5: pd.DataFrame, hours: int) -> dict[str, np.nda
     return acc
 
 
-def coin_data(symbol: str, model_name: str = "v1", end: int | None = None) -> CoinData:
+def coin_data(symbol: str, model_name: str = "v1", end: int | None = None, liq_lag_hours: int = 0) -> CoinData:
     model = load_model(model_name)
     df = dataset.hourly(symbol, liquidations="chd")
+    if liq_lag_hours:  # sensitivity check: the opening flow sees liquidations only from earlier hours
+        for c in ("liq_long_flow", "liq_short_flow"):
+            df[c] = df[c].shift(liq_lag_hours).fillna(0.0)
     start = max((int(df["t"].iloc[0]) // 86400 + 1) * 86400, dataset.continuous_start(symbol))
     h = df[(df["t"] >= start) & ((df["t"] < end) if end else True)].reset_index(drop=True)
     d5 = dataset.fivemin(h, symbol)
@@ -140,10 +143,10 @@ def to_candles(t, y, lam, ok, sec):
     return g.index.to_numpy() * sec, g["y"].to_numpy(), {n: g[n].to_numpy() for n in lam}
 
 
-def evaluate_coin(symbol: str, start: int, end: int, model_name: str = "v1") -> dict:
+def evaluate_coin(symbol: str, start: int, end: int, model_name: str = "v1", liq_lag_hours: int = 0) -> dict:
     """Per side and timeframe: candle times, real and predicted liquidations."""
     t0 = time.time()
-    d = coin_data(symbol, model_name, end)
+    d = coin_data(symbol, model_name, end, liq_lag_hours)
     days = np.unique(d.t[(d.t >= start) & (d.t < end)] // 86400)
     out = {"symbol": symbol, "cells": {}}
     for side in "LS":
@@ -204,29 +207,42 @@ def summarize(results: list[dict], bootstrap: bool = True) -> dict:
     return out
 
 
-def _safe(symbol: str, start: int, end: int, model_name: str) -> dict:
+def _safe(symbol: str, start: int, end: int, model_name: str, liq_lag_hours: int = 0) -> dict:
     try:
-        return evaluate_coin(symbol, start, end, model_name)
+        return evaluate_coin(symbol, start, end, model_name, liq_lag_hours)
     except Exception as e:  # one coin with bad data must not stop the others; it is reported
         return {"symbol": symbol, "error": f"{type(e).__name__}: {e}"}
 
 
 def run(
-    symbols: list[str], start: str, end: str, model_name: str = "v1", jobs: int = 1, bootstrap: bool = True
+    symbols: list[str],
+    start: str,
+    end: str,
+    model_name: str = "v1",
+    jobs: int = 1,
+    bootstrap: bool = True,
+    liq_lag_hours: int = 0,
 ) -> dict:
     a, b = ts(start), ts(end)
     n = len(symbols)
     if jobs > 1:
         with ProcessPoolExecutor(jobs) as ex:
-            results = list(ex.map(_safe, symbols, [a] * n, [b] * n, [model_name] * n))
+            results = list(ex.map(_safe, symbols, [a] * n, [b] * n, [model_name] * n, [liq_lag_hours] * n))
     else:
-        results = [_safe(s, a, b, model_name) for s in symbols]
+        results = [_safe(s, a, b, model_name, liq_lag_hours) for s in symbols]
     for r in results:
         print(f"  {r['symbol']}: " + (f"FAILED ({r['error']})" if "error" in r else f"{r['seconds']} s"), flush=True)
     failed = {r["symbol"]: r["error"] for r in results if "error" in r}
     ok = [r for r in results if "error" not in r]
     coins = [r["symbol"] for r in ok]
-    return {"model": model_name, "window": [start, end], "coins": coins, "failed": failed, **summarize(ok, bootstrap)}
+    res = {
+        "model": model_name,
+        "window": [start, end],
+        "coins": coins,
+        "failed": failed,
+        "liq_lag_hours": liq_lag_hours,
+    }
+    return {**res, **summarize(ok, bootstrap)}
 
 
 def format_table(res: dict) -> str:

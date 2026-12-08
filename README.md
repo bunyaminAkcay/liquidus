@@ -1,12 +1,262 @@
 # liquidus
 
-Liquidation heatmap model for crypto perpetual futures, validated against real liquidations.
+**A liquidation heatmap for crypto perpetual futures that is fitted to, and tested against, real liquidations.**
 
-> Status: work in progress. The repository is being extracted from a private research codebase.
-> The full README (method, installation, data, validation) arrives in a later step.
+Most liquidation heatmaps are drawn from assumptions (a few fixed leverage levels around recent prices) and
+are never checked. liquidus simulates where leveraged positions sit, learns the leverage structure from
+17 months of real liquidations on Binance, Bybit and OKX, and reports how much of the liquidations that
+actually happened it explains: on coins it was never fitted on, and against a price-only baseline. Every
+number in this README can be reproduced from public data with one command.
+
+- Hosted chart: [liquidus.app](https://liquidus.app)
+- Method in detail: [whitepaper](docs/whitepaper.md)
+- License: [Elastic License 2.0](LICENSE) (source-available, free to self-host)
+
+> **Status.** The model (v1), the data downloaders and the validation command are complete. The local
+> chart server and the training command are being extracted from the research codebase and will follow
+> (see the [roadmap](#roadmap)).
+
+## Contents
+
+1. [What it does](#what-it-does)
+2. [How it works](#how-it-works)
+3. [Validation](#validation)
+4. [Installation](#installation)
+5. [Reproducing the validation](#reproducing-the-validation)
+6. [Using the model from Python](#using-the-model-from-python)
+7. [Repository layout](#repository-layout)
+8. [Limitations](#limitations)
+9. [Roadmap](#roadmap)
+10. [Contributing](#contributing)
+11. [License](#license)
+12. [Citing](#citing)
+
+## What it does
+
+For every coin and every bar, liquidus estimates **how many coins would be force-closed if price reached a
+given level**, separately for longs (below price) and shorts (above price). It answers questions such as
+"if BTC drops 7 % from here, roughly how much long liquidation is in the way?", with a calibrated range.
+
+It does **not** predict where price goes next. We tested whether bright zones attract price ("magnets") and
+found no reliable effect. It also cannot see every position: accounts with lots of spare margin sit far from
+their liquidation price and leave no trace in liquidation data.
+
+## How it works
+
+The short version (the [whitepaper](docs/whitepaper.md) has every equation):
+
+1. **Positions open where price trades.** Every 5 minutes, the change in Binance open interest (OI), plus
+   the positions that were liquidated or closed voluntarily in the meantime, tells us how much new position
+   mass opened. It is spread over that bar's price range.
+
+2. **Each position gets a liquidation price from its leverage.** For an isolated-margin USDT contract, a
+   long at leverage *l* is liquidated about `1/l` below entry: a 50x long about 1.6 % below, a 10x long about
+   10 %. The leverage mix is a weighted set of 11 buckets from 1x to 125x, each a small bell curve on the
+   log-leverage axis, compressed to each coin's exchange maximum (125x for BTC, 10x for some small coins).
+
+3. **Positions have lifetimes.** v1 uses three lifetime classes per side: minutes (30 min long / 15 min
+   short), days (5 d long / 2 d short) and months (about 6 months). Positions close at a constant rate. When
+   the market turns volatile, positions open and close faster (the *FOMO multiplier*, checked against
+   Hyperliquid trading). When OI falls by more than liquidations and normal closing explain, every class is
+   cut by the same fraction (*global closure*).
+
+4. **Price sweeps the map.** When a bar's low reaches long liquidation levels (or its high reaches short
+   ones), that mass is liquidated and removed. The model's output is the swept amount per bar; the heatmap
+   is the mass still waiting at each price.
+
+5. **The leverage structure is learned from real liquidations.** The weight of every (lifetime, leverage)
+   combination is fitted jointly on 12 coins by Poisson regression against the hourly liquidations of
+   Binance + Bybit + OKX. Inside the short- and mid-lived classes the leverage mix comes from about 198,000
+   Hyperliquid accounts, where every position's leverage is public. The long-lived class is fitted freely
+   within 1x-30x. In total the leverage structure has 16 free parameters.
+
+6. **Daily calibration.** Raw heatmap units mean little. Every UTC day, a small regression on the previous
+   120 days of real liquidations (recent days weigh more) converts swept mass into coins. Only earlier
+   days are used, so there is no look-ahead.
+
+## Validation
+
+`liquidus evaluate` compares the model's hourly predictions with the liquidations that actually happened
+on Binance + Bybit + OKX, from the public [cryptohftdata](https://www.cryptohftdata.com) archive.
+
+- **Window:** 1 Nov 2025 to 1 Oct 2026 (11 months), hourly, summed into 1h / 4h / 12h / 24h candles.
+- **Score:** Poisson pseudo-R², the share of deviance explained (1 is perfect, 0 is "always the average"),
+  per coin and side, then averaged.
+- **Baselines** go through exactly the same daily calibration, with the heatmap replaced by:
+  - *price*: how far price broke below its 24 h and 240 h lows (above the highs for shorts), that times
+    volume, plus the same intrahour terms. This is a strong baseline: most of what any liquidation model
+    explains comes from price moves.
+  - *volume*: a constant and trading volume.
+- **95 % confidence intervals** for the gain over price: bootstrap over whole days.
+
+**10 hold-out coins** (UNI, SUI, ADA, WLD, PUMP, INJ, TRUMP, TAO, LIT, FIL), not used to fit the model:
+
+| Candle | v1 | price only | volume only | v1 - price (95 % CI) | long / short (v1) |
+|---|---|---|---|---|---|
+| 1h  | **0.760** | 0.687 | 0.429 | +0.073 [+0.060, +0.089] | 0.797 / 0.722 |
+| 4h  | **0.788** | 0.712 | 0.454 | +0.076 [+0.060, +0.098] | 0.823 / 0.753 |
+| 12h | **0.815** | 0.736 | 0.487 | +0.079 [+0.059, +0.108] | 0.845 / 0.784 |
+| 24h | **0.831** | 0.746 | 0.498 | +0.085 [+0.060, +0.122] | 0.853 / 0.809 |
+
+The heatmap beats price alone on 19 of 20 coin-sides at 1h, 4h and 12h, and on 18 of 20 at 24h.
+
+**12 fit coins** (BTC, ETH, ZEC, SOL, HYPE, XRP, NEAR, BNB, 1000PEPE, DOGE, ENA, AKE):
+
+| Candle | v1 | price only | volume only | v1 - price (95 % CI) | long / short (v1) |
+|---|---|---|---|---|---|
+| 1h  | **0.822** | 0.771 | 0.447 | +0.052 [+0.045, +0.061] | 0.841 / 0.803 |
+| 4h  | **0.849** | 0.798 | 0.463 | +0.051 [+0.042, +0.063] | 0.865 / 0.833 |
+| 12h | **0.869** | 0.818 | 0.477 | +0.051 [+0.039, +0.067] | 0.885 / 0.853 |
+| 24h | **0.878** | 0.823 | 0.473 | +0.056 [+0.041, +0.079] | 0.894 / 0.863 |
+
+Per-coin results: [`docs/validation/`](docs/validation/).
+
+**How to read these numbers:**
+
+- For the 12 fit coins this window lies inside the fitting period, so that table measures fit, not
+  out-of-sample skill.
+- The hold-out coins were never used to fit the model, but their scores were looked at while choosing
+  between model variants. That makes them somewhat optimistic.
+- The fully independent test is the **forward test**. v1 was frozen on 7 Dec 2026 and its fingerprint was
+  timestamped on the Bitcoin blockchain before the test window (9 Dec 2026 to 1 Jan 2027) started; see
+  [`docs/freeze/v1.md`](docs/freeze/v1.md). The result will be published here whatever it shows.
+- Where the map does not help: BTC at 12h and 24h, and the short side of LIT and AKE (details in the
+  whitepaper).
+
+## Installation
+
+Python 3.11 or newer.
+
+```bash
+git clone https://github.com/bunyaminAkcay/liquidus.git
+cd liquidus
+python -m venv .venv && . .venv/bin/activate
+pip install -e ".[chd]"
+```
+
+Extras: `[chd]` (client for the public liquidation archive, needed for validation), `[server]` (local
+chart, coming), `[dev]` (tests and linting).
+
+Data goes to `./data` unless `LIQUIDUS_DATA` points elsewhere. API keys are read from the environment or
+from a `.env` file in the working directory (never commit it):
+
+| Key | Needed for | How to get it |
+|---|---|---|
+| `CRYPTOHFTDATA_API_KEY` | validation data (`liquidus fetch chd`) | free account at cryptohftdata.com |
+| `COINALYZE_API_KEY` | recent liquidations for a live chart (`liquidus fetch coinalyze`) | free account at coinalyze.net |
+
+Binance data needs no key.
+
+## Reproducing the validation
+
+```bash
+COINS=UNIUSDT,SUIUSDT,ADAUSDT,WLDUSDT,PUMPUSDT,INJUSDT,TRUMPUSDT,TAOUSDT,LITUSDT,FILUSDT
+
+# 1. Candles and open interest from Binance's public archive, from each coin's listing.
+#    The 6-month lifetime class needs a long warm-up (a few hundred MB per coin).
+liquidus fetch binance --symbol $COINS
+
+# 2. Liquidation events (Binance, Bybit, OKX) from the public archive, summed per hour.
+#    Large download (about 6 GB of event files for all 22 coins); it can take hours.
+liquidus fetch chd --symbol $COINS
+
+# 3. Score (1-2 minutes per coin; --jobs runs coins in parallel, about 2 GB of RAM each).
+liquidus evaluate --coins holdout --jobs 3 --out holdout.json
+```
+
+`--coins` takes `holdout`, `fit`, `all` or any comma-separated list, so you can score any Binance USDT
+perpetual the archive covers. `--start` and `--end` change the window.
+
+Two data details are handled automatically. A few coins have holes in Binance's own candle archive (ZEC in
+2022); the simulation then starts after the last hole. The liquidation archive misses a few days (Bybit 38,
+Binance 2, OKX 2; listed in [`chd_gaps.json`](src/liquidus/data/chd_gaps.json)); those days are not scored.
+
+## Using the model from Python
+
+```python
+from liquidus.data import dataset
+from liquidus.model import Grid, simulate
+from liquidus.model.spec import load_model
+
+model = load_model("v1")
+kernel = model.kernel_for("BTCUSDT")                 # leverage axis scaled to the coin's maximum
+hourly = dataset.hourly("BTCUSDT", liquidations="chd")
+bars = dataset.fivemin(hourly, "BTCUSDT")             # 5-minute simulation input
+grid = Grid.for_data(bars["low"], bars["high"], pad=kernel.max_finite_delta + 0.05)
+
+swept = {"L": 0.0, "S": 0.0}
+for side, cls in model.classes:                       # ("L", 30m), ("L", 5d), ..., ("S", 6mo)
+    r = simulate(bars, grid, kernel, cls.decay_per_hour, step_hours=model.step_hours)
+    swept[side] = swept[side] + (r.XL if side == "L" else r.XS) @ cls.coef
+# swept["L"]: modelled long liquidations per 5-minute bar (model units; see liquidus.evaluate for calibration)
+```
+
+Pass bucket weights as `theta_L` / `theta_S` (with `rec_every`) to `simulate` to also record the heatmap
+density on the price grid.
+
+## Repository layout
+
+```
+src/liquidus/
+  model/        kernel (leverage -> liquidation distance), closure (lifetimes, FOMO, OI-driven closing),
+                simulate (the numba core), grid, spec (model files)
+  models/v1/    model.json (every fitted number), hl_prior.json (Hyperliquid leverage mix)
+  data/         store (CSV files), binance, coinalyze, chd (public archive), venues, dataset (model inputs)
+  fit.py        Poisson deviance, pseudo-R², non-negative Poisson regression
+  evaluate.py   validation against real liquidations
+  cli.py        the `liquidus` command
+tests/          unit tests and the v1 golden test
+docs/           whitepaper, validation results, freeze record
+```
+
+## Limitations
+
+- **Open interest is the anchor.** New positions are inferred from Binance OI. Where OI data is missing
+  (for example a Binance gap from 30 Jun to 27 Jul 2026 on most coins), the model sees no new positions.
+- **Binance inputs, three-exchange target.** Positions are placed from Binance OI and liquidations; Bybit
+  and OKX positions are assumed to sit at similar distances.
+- **Positions far from liquidation are invisible.** Cross-margin accounts with spare collateral are
+  liquidated far beyond their nominal leverage and rarely appear in liquidation data. The long-lived class
+  is capped at 30x for this reason.
+- **Short squeezes are harder.** The short side scores consistently lower than the long side.
+- **Exchange reporting.** Binance publishes at most one liquidation per symbol per second, so its numbers
+  are a lower bound in the biggest hours.
+- **Calibration lags.** Daily scales come from the previous 120 days; a sudden regime change takes days
+  to absorb.
+- **Training data.** v1 was fitted on accumulated Coinalyze data that cannot be redistributed. The
+  evaluation is exactly reproducible; a refit on public data will be close to v1 but not identical.
+- **Not financial advice.** The map shows conditional amounts, not probabilities of price paths.
+
+## Roadmap
+
+- `liquidus serve`: local chart (candles, heatmap, volume, liquidations, liquidation profile, ruler) with
+  a plug-in API for indicators.
+- `liquidus train`: refit the leverage structure; `--no-hl-prior` to learn it from liquidations only.
+- Forward-test result for v1 (after 1 Jan 2027).
+- `liquidus hl-prior`: rebuild the Hyperliquid leverage prior from raw data.
+
+## Contributing
+
+Bug reports, data sources, stronger baselines, model ideas with evidence and documentation are all
+welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. In short:
+
+- Model changes come with `liquidus evaluate` numbers before and after, on both coin sets.
+- No look-ahead: a prediction for an hour may only use data from before that hour.
+- v1 is frozen. A test pins its output; a change that alters it becomes a new model version.
+- A one-time [Contributor License Agreement](CLA.md) is required before a pull request can be merged.
 
 ## License
 
-Source-available under the [Elastic License 2.0](LICENSE). You may use, modify and self-host the
-software; you may not provide it to others as a hosted or managed service. Contributions require
-signing the [Contributor License Agreement](CLA.md) — see [CONTRIBUTING.md](CONTRIBUTING.md).
+[Elastic License 2.0](LICENSE). You may use, copy, modify and self-host liquidus, including for your own
+trading. You may not offer it to third parties as a hosted or managed service, and you may not remove the
+licensing notices. See [NOTICE](NOTICE).
+
+## Citing
+
+If you use liquidus in research, please cite the whitepaper; see [CITATION.cff](CITATION.cff).
+
+## AI assistance
+
+liquidus was developed with the help of an AI assistant (Claude Opus 5.5, Anthropic). The author reviewed
+the design, the tests and the results and is responsible for them; every number above can be reproduced
+with the commands in this README.
