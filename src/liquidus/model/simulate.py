@@ -110,7 +110,7 @@ def _sweep_short(row, x, x0, dx, bot):
 
 @nb.njit(cache=True)
 def _run(lnL, lnH, A_L, A_S, init_L, init_S, dL, dS, wts, h, x0, dx, n,
-         theta_L, theta_S, rec_every, rec_bin, record, rec_offset, rec_start,
+         theta_L, theta_S, rec_row, n_rec, rec_bin, record,
          st_rhoL, st_rhoS, st_park, st_topL, st_botS, st_totL, st_totS, st_sL, use_state, clL, clS, st_sS):  # fmt: skip
     T = lnL.shape[0]
     K = dL.shape[0]
@@ -140,11 +140,6 @@ def _run(lnL, lnH, A_L, A_S, init_L, init_S, dL, dS, wts, h, x0, dx, n,
     mL = np.zeros((T, K))
     mS = np.zeros((T, K))
     nb_rec = (n + rec_bin - 1) // rec_bin
-    # recorded steps: rec_offset + i * rec_every, starting at rec_start or later
-    first = rec_offset
-    if rec_start > rec_offset:
-        first = rec_offset + ((rec_start - rec_offset + rec_every - 1) // rec_every) * rec_every
-    n_rec = (T - first + rec_every - 1) // rec_every if (record and T > first) else 0
     recL = np.zeros((n_rec, nb_rec), np.float32)
     recS = np.zeros((n_rec, nb_rec), np.float32)
 
@@ -202,8 +197,8 @@ def _run(lnL, lnH, A_L, A_S, init_L, init_S, dL, dS, wts, h, x0, dx, n,
             mL[t, k] = totL[k]
             mS[t, k] = totS[k]
 
-        if record and t >= first and (t - first) % rec_every == 0:
-            r = (t - first) // rec_every
+        if record and rec_row[t] >= 0:
+            r = rec_row[t]
             for k in range(K):
                 wl = theta_L[k] * sL
                 ws = theta_S[k] * sS
@@ -296,6 +291,7 @@ def simulate(
     rec_offset: int = 0,
     rec_start: int = 0,
     state: SimState | None = None,
+    rec_steps: np.ndarray | None = None,
 ) -> SimResult:
     """Simulate one lifetime class.
 
@@ -305,6 +301,7 @@ def simulate(
     steps starting at `rec_offset` (e.g. rec_every=12, rec_offset=11 records the state at the end of each
     hour, which is what is known at the start of the next one; no look-ahead).
     state: the `.state` of an earlier result to continue from (no initial deposit).
+    rec_steps: explicit sorted step indices to record (overrides rec_every / rec_offset / rec_start).
     """
     if not 0.0 <= h < 1.0:
         raise ValueError("h must be in [0, 1)")
@@ -321,6 +318,17 @@ def simulate(
     tl = np.asarray(theta_L if record else np.zeros(kernel.k), float)
     ts = np.asarray(theta_S if record else np.zeros(kernel.k), float)
     K = kernel.k
+    T = len(df)
+    if rec_steps is None:
+        first = rec_offset
+        if rec_start > rec_offset:
+            first = rec_offset + ((rec_start - rec_offset + rec_every - 1) // rec_every) * rec_every
+        rec_steps = np.arange(first, T, rec_every) if T > first else np.zeros(0, np.int64)
+    rec_steps = np.asarray(rec_steps, np.int64)
+    rec_row = np.full(T, -1, np.int64)
+    if record:
+        rec_row[rec_steps] = np.arange(len(rec_steps))
+    n_rec = len(rec_steps) if record else 0
     if state is None:
         st = (np.zeros((K, grid.n)), np.zeros((K, grid.n)), np.zeros(K), np.full(K, -1, np.int64),
               np.full(K, grid.n, np.int64), np.zeros(K), np.zeros(K), 1.0, False)  # fmt: skip
@@ -339,7 +347,7 @@ def simulate(
         clS = clS * fac
     XL, XS, mL, mS, rL, rS, fL, fS, fpark, so = _run(
         lnL, lnH, a_l, a_s, oi0, oi0, kernel.delta_long, kernel.delta_short, kernel.sub_weights, h,
-        grid.x0, grid.dx, grid.n, tl, ts, rec_every, rec_bin, record, rec_offset, rec_start,
+        grid.x0, grid.dx, grid.n, tl, ts, rec_row, n_rec, rec_bin, record,
         *st, np.ascontiguousarray(clL, float), np.ascontiguousarray(clS, float), sS0,
     )  # fmt: skip
     return SimResult(

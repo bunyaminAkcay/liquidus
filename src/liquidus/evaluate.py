@@ -86,13 +86,22 @@ def coin_data(symbol: str, model_name: str = "v1", end: int | None = None, liq_l
         raise RuntimeError(f"{symbol}: 5-minute table does not match the hours")
     t = h["t"].to_numpy()
     acc = sweeps(model, symbol, d5, len(h))
+    yL, yS, has = chd.target(symbol, t)
+    return CoinData(symbol, t, has, {"L": yL, "S": yS}, designs(h, d5, acc))
 
+
+def designs(h: pd.DataFrame, d5: pd.DataFrame, acc: dict[str, np.ndarray]) -> dict:
+    """Hourly design matrices of the daily calibration, per (model, side). acc: hourly model sweep per side.
+
+    v1: [sweep, OI x intrahour move, OI x move^2, 1, volume]; the first coefficient converts the model's
+    swept mass into coins and is what the chart uses to label the heatmap.
+    """
+    t = h["t"].to_numpy()
     vol5 = d5["volume"].to_numpy(float)
     vol = h["volume"].to_numpy(float)
     oi = h["oi_start"].ffill().bfill().to_numpy(float)
-    yL, yS, has = chd.target(symbol, t)
     one = np.ones(len(t))
-    Z, y = {}, {"L": yL, "S": yS}
+    Z = {}
     for side in "LS":
         o, lo, hi = (h[c].to_numpy(float) for c in ("open", "low", "high"))
         exc = np.maximum(0.0, np.log(o / lo) if side == "L" else np.log(hi / o))
@@ -111,13 +120,19 @@ def coin_data(symbol: str, model_name: str = "v1", end: int | None = None, liq_l
         Z[("v1", side)] = np.c_[acc[side], base]
         Z[("price", side)] = np.c_[E, base]
         Z[("volume", side)] = np.c_[one, vol]
-    return CoinData(symbol, t, has, y, Z)
+    return Z
 
 
 def daily_predictions(t, has, Z, y, days, half_life: float | None) -> np.ndarray:
     """Refit each day on the days before it; predict that day's hours. NaN where not enough history."""
+    return daily_fit(t, has, Z, y, days, half_life)[0]
+
+
+def daily_fit(t, has, Z, y, days, half_life: float | None) -> tuple[np.ndarray, dict[int, np.ndarray]]:
+    """daily_predictions plus the coefficients fitted for each day (day number -> coefficients)."""
     day = t // 86400
     lam = np.full(len(t), np.nan)
+    coefs: dict[int, np.ndarray] = {}
     window = 60 if half_life is None else 120
     for d in days:
         if (has & (day >= d - 60) & (day < d)).sum() < 30 * 24:
@@ -129,7 +144,8 @@ def daily_predictions(t, has, Z, y, days, half_life: float | None) -> np.ndarray
         c, _ = fit_nonneg(Z[m] * w[:, None], y[m] * w, n_starts=1)
         sel = day == d
         lam[sel] = Z[sel] @ c
-    return lam
+        coefs[int(d)] = c
+    return lam, coefs
 
 
 def to_candles(t, y, lam, ok, sec):

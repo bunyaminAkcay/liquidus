@@ -12,9 +12,9 @@ number in this README can be reproduced from public data with one command.
 - Method in detail: [whitepaper](docs/whitepaper.md)
 - License: [Elastic License 2.0](LICENSE) (source-available, free to self-host)
 
-> **Status.** The model (v1), the data downloaders and the validation command are complete. The local
-> chart server and the training command are being extracted from the research codebase and will follow
-> (see the [roadmap](#roadmap)).
+> **Status.** The model (v1), the data downloaders, the validation command and the local chart are
+> complete. The training command is being extracted from the research codebase and will follow (see the
+> [roadmap](#roadmap)).
 
 ## Contents
 
@@ -22,14 +22,15 @@ number in this README can be reproduced from public data with one command.
 2. [How it works](#how-it-works)
 3. [Validation](#validation)
 4. [Installation](#installation)
-5. [Reproducing the validation](#reproducing-the-validation)
-6. [Using the model from Python](#using-the-model-from-python)
-7. [Repository layout](#repository-layout)
-8. [Limitations](#limitations)
-9. [Roadmap](#roadmap)
-10. [Contributing](#contributing)
-11. [License](#license)
-12. [Citing](#citing)
+5. [Running the chart locally](#running-the-chart-locally)
+6. [Reproducing the validation](#reproducing-the-validation)
+7. [Using the model from Python](#using-the-model-from-python)
+8. [Repository layout](#repository-layout)
+9. [Limitations](#limitations)
+10. [Roadmap](#roadmap)
+11. [Contributing](#contributing)
+12. [License](#license)
+13. [Citing](#citing)
 
 ## What it does
 
@@ -131,11 +132,11 @@ Python 3.11 or newer.
 git clone https://github.com/bunyaminAkcay/liquidus.git
 cd liquidus
 python -m venv .venv && . .venv/bin/activate
-pip install -e ".[chd]"
+pip install -e ".[chd,server]"
 ```
 
 Extras: `[chd]` (client for the public liquidation archive, needed for validation), `[server]` (local
-chart, coming), `[dev]` (tests and linting).
+chart), `[dev]` (tests and linting).
 
 Data goes to `./data` unless `LIQUIDUS_DATA` points elsewhere. API keys are read from the environment or
 from a `.env` file in the working directory (never commit it):
@@ -146,6 +147,48 @@ from a `.env` file in the working directory (never commit it):
 | `COINALYZE_API_KEY` | recent liquidations for a live chart (`liquidus fetch coinalyze`) | free account at coinalyze.net |
 
 Binance data needs no key.
+
+## Running the chart locally
+
+```bash
+liquidus fetch binance --symbol BTCUSDT        # candles and open interest since listing (once; then updates)
+liquidus fetch coinalyze --symbol BTCUSDT      # recent liquidations, three exchanges (needs COINALYZE_API_KEY)
+liquidus serve --symbol BTCUSDT --refresh 60   # http://127.0.0.1:8000, new data every 60 minutes
+```
+
+Without a Coinalyze key the chart uses the public liquidation archive instead (`liquidus fetch chd`), which
+is about a day behind. The first build of a coin simulates its whole history and takes one to two minutes;
+the result is cached under `<data dir>/chart/`.
+
+What you see:
+
+- **Heatmap** behind the candles: where open positions would be liquidated, brighter = more coins. Toggle
+  the sides (long below price, short above) and the three lifetime layers; *Intensity* changes the colour
+  curve only.
+- **Info box** (top left): for the bar under the cursor, a grid of the map in coins around the cursor
+  price, the bar's real and modelled liquidations, and how much would be liquidated if price moved to the
+  cursor (*Swept to here*) or by 1 / 2 / 5 %.
+- **Profile** (right edge): the map of the bar under the cursor as horizontal bars.
+- **Ruler** (`R`): drag up or down on a bar to see the long and short liquidations between two prices, in
+  coins and dollars.
+- **Volume** and **liquidations** panes: real liquidations as bars (longs below zero, shorts above), the
+  model's calibrated prediction as a line.
+- **Indicators**: SMA, EMA, Bollinger bands and RSI ship as examples of the plug-in API.
+
+Amounts are in coins of the bar's own daily calibration (Section 5.1 of the whitepaper): no look-ahead.
+Timeframes: 1h, 4h, 12h and 1D, the last 1,000 bars of each (`--bars`).
+
+**Writing an indicator.** Add a script to `src/liquidus/web/indicators/` and load it in `index.html`:
+
+```js
+window.liquidus.registerIndicator({
+  id: "sma100", name: "SMA 100", color: "#fbbf24", pane: "price",       // or pane: "own"
+  compute: (d) => d.c.map((_, i) => i < 99 ? null : d.c.slice(i - 99, i + 1).reduce((a, b) => a + b) / 100),
+});
+```
+
+`compute` receives one value per bar (`t, o, h, l, c, v, liqL, liqS, predL, predS`) and returns an array
+or `{ lineName: array }`.
 
 ## Reproducing the validation
 
@@ -179,13 +222,13 @@ from liquidus.model import Grid, simulate
 from liquidus.model.spec import load_model
 
 model = load_model("v1")
-kernel = model.kernel_for("BTCUSDT")                 # leverage axis scaled to the coin's maximum
+kernel = model.kernel_for("BTCUSDT")  # leverage axis scaled to the coin's maximum
 hourly = dataset.hourly("BTCUSDT", liquidations="chd")
-bars = dataset.fivemin(hourly, "BTCUSDT")             # 5-minute simulation input
+bars = dataset.fivemin(hourly, "BTCUSDT")  # 5-minute simulation input
 grid = Grid.for_data(bars["low"], bars["high"], pad=kernel.max_finite_delta + 0.05)
 
 swept = {"L": 0.0, "S": 0.0}
-for side, cls in model.classes:                       # ("L", 30m), ("L", 5d), ..., ("S", 6mo)
+for side, cls in model.classes:  # ("L", 30m), ("L", 5d), ..., ("S", 6mo)
     r = simulate(bars, grid, kernel, cls.decay_per_hour, step_hours=model.step_hours)
     swept[side] = swept[side] + (r.XL if side == "L" else r.XS) @ cls.coef
 # swept["L"]: modelled long liquidations per 5-minute bar (model units; see liquidus.evaluate for calibration)
@@ -204,6 +247,9 @@ src/liquidus/
   data/         store (CSV files), binance, coinalyze, chd (public archive), venues, dataset (model inputs)
   fit.py        Poisson deviance, pseudo-R², non-negative Poisson regression
   evaluate.py   validation against real liquidations
+  chart.py      the chart model (recorded heatmap, calibrated amounts, cache)
+  server.py     `liquidus serve`
+  web/          the chart page (lightweight-charts) and indicator plug-ins
   cli.py        the `liquidus` command
 tests/          unit tests and the v1 golden test
 docs/           whitepaper, validation results, freeze record
@@ -229,8 +275,7 @@ docs/           whitepaper, validation results, freeze record
 
 ## Roadmap
 
-- `liquidus serve`: local chart (candles, heatmap, volume, liquidations, liquidation profile, ruler) with
-  a plug-in API for indicators.
+- Sub-hour timeframes (5m, 15m, 30m) and a live, still-forming bar in the local chart.
 - `liquidus train`: refit the leverage structure; `--no-hl-prior` to learn it from liquidations only.
 - Forward-test result for v1 (after 1 Jan 2027).
 - `liquidus hl-prior`: rebuild the Hyperliquid leverage prior from raw data.

@@ -70,6 +70,13 @@ def main(argv=None) -> None:
     e.add_argument("--no-bootstrap", action="store_true")
     e.add_argument("--out", default=None, help="write the full result (JSON)")
     e.add_argument("--liq-lag", type=int, default=0, help="sensitivity: liquidation input from N hours earlier")
+    s = sub.add_parser("serve", help="local chart server (needs the [server] extra)")
+    s.add_argument("--host", default="127.0.0.1")
+    s.add_argument("--port", type=int, default=8000)
+    s.add_argument("--model", default="v1")
+    s.add_argument("--bars", type=int, default=1000, help="bars kept per timeframe")
+    s.add_argument("--refresh", type=int, default=0, help="download new data every N minutes (0 = off)")
+    s.add_argument("--symbol", default="", help="comma-separated coins to build at start")
     args = ap.parse_args(argv)
     if args.cmd == "fetch":
         _fetch(args)
@@ -82,6 +89,11 @@ def main(argv=None) -> None:
             print(sym, chd.reduce(sym.upper(), Path(args.raw) if args.raw else None), flush=True)
     elif args.cmd == "evaluate":
         _evaluate(args)
+    elif args.cmd == "serve":
+        from .server import serve
+
+        syms = [x.strip().upper() for x in args.symbol.split(",") if x.strip()]
+        serve(args.host, args.port, args.model, args.bars, args.refresh, syms)
 
 
 if __name__ == "__main__":
