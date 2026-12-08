@@ -76,7 +76,7 @@ def sweeps(model, symbol: str, d5: pd.DataFrame, hours: int) -> dict[str, np.nda
 def coin_data(symbol: str, model_name: str = "v1", end: int | None = None) -> CoinData:
     model = load_model(model_name)
     df = dataset.hourly(symbol, liquidations="chd")
-    start = (int(df["t"].iloc[0]) // 86400 + 1) * 86400
+    start = max((int(df["t"].iloc[0]) // 86400 + 1) * 86400, dataset.continuous_start(symbol))
     h = df[(df["t"] >= start) & ((df["t"] < end) if end else True)].reset_index(drop=True)
     d5 = dataset.fivemin(h, symbol)
     if len(d5) != 12 * len(h):
@@ -204,20 +204,29 @@ def summarize(results: list[dict], bootstrap: bool = True) -> dict:
     return out
 
 
+def _safe(symbol: str, start: int, end: int, model_name: str) -> dict:
+    try:
+        return evaluate_coin(symbol, start, end, model_name)
+    except Exception as e:  # one coin with bad data must not stop the others; it is reported
+        return {"symbol": symbol, "error": f"{type(e).__name__}: {e}"}
+
+
 def run(
     symbols: list[str], start: str, end: str, model_name: str = "v1", jobs: int = 1, bootstrap: bool = True
 ) -> dict:
     a, b = ts(start), ts(end)
+    n = len(symbols)
     if jobs > 1:
         with ProcessPoolExecutor(jobs) as ex:
-            results = list(
-                ex.map(evaluate_coin, symbols, [a] * len(symbols), [b] * len(symbols), [model_name] * len(symbols))
-            )
+            results = list(ex.map(_safe, symbols, [a] * n, [b] * n, [model_name] * n))
     else:
-        results = [evaluate_coin(s, a, b, model_name) for s in symbols]
+        results = [_safe(s, a, b, model_name) for s in symbols]
     for r in results:
-        print(f"  {r['symbol']}: {r['seconds']} s", flush=True)
-    return {"model": model_name, "window": [start, end], "coins": symbols, **summarize(results, bootstrap)}
+        print(f"  {r['symbol']}: " + (f"FAILED ({r['error']})" if "error" in r else f"{r['seconds']} s"), flush=True)
+    failed = {r["symbol"]: r["error"] for r in results if "error" in r}
+    ok = [r for r in results if "error" not in r]
+    coins = [r["symbol"] for r in ok]
+    return {"model": model_name, "window": [start, end], "coins": coins, "failed": failed, **summarize(ok, bootstrap)}
 
 
 def format_table(res: dict) -> str:
