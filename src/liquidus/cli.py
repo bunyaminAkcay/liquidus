@@ -13,9 +13,7 @@ def _fetch(args) -> None:
         for sym in args.symbol.split(","):
             binance.update(sym.upper(), dt.date.fromisoformat(args.start), args.intervals.split(","), not args.no_oi)
     elif args.source == "coinalyze":
-        from .data import coinalyze
-
-        from .data import venues
+        from .data import coinalyze, venues
 
         for sym in args.symbol.split(","):
             for interval in ("1hour", "daily"):
