@@ -423,12 +423,14 @@ Indicators are plug-ins: window.liquidus.registerIndicator({...}); see indicator
       delete IND_SERIES[id]; delete IND_VALUES[id];
     }
     let own = 3;
+    for (const k of Object.keys(IND_PANE)) delete IND_PANE[k];
     for (const ind of activeIndicators()) {
       let vals;
       try { vals = ind.compute(data); } catch (e) { console.error(ind.id, e); continue; }
       if (Array.isArray(vals)) vals = { [ind.name]: vals };
       IND_VALUES[ind.id] = vals;
       const pane = ind.pane === "own" ? own++ : 0;
+      if (pane > 0) IND_PANE[ind.id] = pane;
       IND_SERIES[ind.id] = Object.values(vals).map((arr) => {
         const s = chart.addSeries(LC.LineSeries, { color: ind.color, lineWidth: 1.5, lastValueVisible: false, priceLineVisible: false }, pane);
         s.setData(data.t.map((x, i) => (arr[i] == null || Number.isNaN(arr[i]) ? { time: x } : { time: x, value: arr[i] })));
@@ -436,7 +438,49 @@ Indicators are plug-ins: window.liquidus.registerIndicator({...}); see indicator
         return s;
       });
     }
+    renderPaneLabels();
     state.dirty = true;
+  }
+
+  // ------------------------------------------------------------------ pane labels (top left of each lower pane)
+  const IND_PANE = {};
+  function renderPaneLabels() {
+    const box = $("paneLabels");
+    box.innerHTML = "";
+    const add = (pane, html) => {
+      const el = document.createElement("div");
+      el.className = "pane-label"; el.dataset.pane = pane; el.innerHTML = html;
+      box.appendChild(el);
+    };
+    add(1, `<b>Volume</b><span class="pv" data-v="vol"></span>`);
+    add(2, `<b>Liquidations</b><span class="k">actual / estimated</span><span class="pv" data-v="liq"></span>`);
+    for (const ind of activeIndicators()) {
+      if (IND_PANE[ind.id]) add(IND_PANE[ind.id], `<b style="color:${ind.color}">${ind.name}</b><span class="pv" data-v="ind:${ind.id}"></span>`);
+    }
+    updatePaneLabels();
+  }
+  function updatePaneLabels() {
+    if (!chart || !data) return;
+    const i = state.hover != null ? state.hover : N - 1, u = unit();
+    const wrapTop = $("wrap").getBoundingClientRect().top, ps = chart.panes();
+    const bottom = ps.reduce((a, q) => a + q.getHeight() + 1, 0);
+    for (const el of $("paneLabels").children) {
+      const k = Number(el.dataset.pane);
+      if (!ps[k]) { el.hidden = true; continue; }
+      el.hidden = false;
+      const he = ps[k].getHTMLElement();
+      const top = he ? he.getBoundingClientRect().top - wrapTop : ps.slice(0, k).reduce((a, q) => a + q.getHeight() + 1, 0);
+      el.style.top = Math.round(top + 4) + "px";
+      el.style.left = top + 20 > bottom - 42 ? "52px" : "";   // keep clear of the library's attribution logo
+      const v = el.querySelector(".pv"), key = v.dataset.v;
+      if (key === "vol") v.textContent = `${compact.format(data.v[i])} ${u}`;
+      else if (key === "liq") v.innerHTML = `<span class="l">Long ${num(data.liqL[i])}</span> <span class="m">/ ${num(data.predL[i])}</span>` +
+        `  <span class="s">Short ${num(data.liqS[i])}</span> <span class="m">/ ${num(data.predS[i])}</span> ${u}`;
+      else {
+        const vals = IND_VALUES[key.slice(4)];
+        v.textContent = vals ? Object.values(vals).map((arr) => (arr[i] == null ? "-" : num(arr[i]))).join(" / ") : "";
+      }
+    }
   }
   function renderIndMenu() {
     const el = $("indMenu");
@@ -485,10 +529,10 @@ Indicators are plug-ins: window.liquidus.registerIndicator({...}); see indicator
     if (chart) {
       const lr = chart.timeScale().getVisibleLogicalRange(), s = chart.paneSize(0);
       const sig = [lr && lr.from.toFixed(3), lr && lr.to.toFixed(3), candle.coordinateToPrice(0), candle.coordinateToPrice(s.height),
-                   s.width, s.height, state.hover, state.cy].join("|");
+                   s.width, s.height, state.hover, state.cy, chart.panes().map((p) => p.getHeight()).join(",")].join("|");
       if (sig !== lastSig || state.dirty) {
         lastSig = sig; state.dirty = false;
-        drawHeatmap(); drawProfile(); drawRuler();
+        drawHeatmap(); drawProfile(); drawRuler(); updatePaneLabels();
       }
     }
     requestAnimationFrame(frame);
