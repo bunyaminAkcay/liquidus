@@ -16,6 +16,18 @@
   "ENAUSDT",
   "AKEUSDT"
  ],
+ "holdout_coins": [
+  "UNIUSDT",
+  "SUIUSDT",
+  "ADAUSDT",
+  "WLDUSDT",
+  "PUMPUSDT",
+  "INJUSDT",
+  "TRUMPUSDT",
+  "TAOUSDT",
+  "LITUSDT",
+  "FILUSDT"
+ ],
  "target_venues": [
   "binance",
   "bybit",

@@ -12,6 +12,14 @@ def _fetch(args) -> None:
 
         for sym in args.symbol.split(","):
             binance.update(sym.upper(), dt.date.fromisoformat(args.start), args.intervals.split(","), not args.no_oi)
+    elif args.source == "chd":
+        from .data import chd
+
+        end = args.end or (dt.datetime.now(dt.UTC).date() - dt.timedelta(days=1)).isoformat()
+        symbols = [s.upper() for s in args.symbol.split(",")]
+        chd.fetch(symbols, end)
+        for sym in symbols:
+            print(sym, chd.reduce(sym), flush=True)
     elif args.source == "coinalyze":
         from .data import coinalyze, venues
 
@@ -22,18 +30,55 @@ def _fetch(args) -> None:
             venues.update(sym.upper(), ("1hour", "daily"))  # Bybit + OKX liquidations (fitting target)
 
 
+def _evaluate(args) -> None:
+    from . import evaluate
+    from .model.spec import load_model
+
+    raw = load_model(args.model).raw
+    sets = {"holdout": raw.get("holdout_coins", []), "fit": raw.get("fit_coins", [])}
+    sets["all"] = sets["fit"] + sets["holdout"]
+    coins = sets.get(args.coins) or [c.strip().upper() for c in args.coins.split(",")]
+    res = evaluate.run(coins, args.start, args.end, args.model, args.jobs, not args.no_bootstrap)
+    print(evaluate.format_table(res))
+    if args.out:
+        evaluate.save(res, args.out)
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(prog="liquidus")
     sub = ap.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fetch", help="download market data into $LIQUIDUS_DATA (default ./data)")
-    f.add_argument("source", choices=["binance", "coinalyze"])
+    f.add_argument("source", choices=["binance", "coinalyze", "chd"])
     f.add_argument("--symbol", default="BTCUSDT", help="comma-separated, e.g. BTCUSDT,ETHUSDT")
     f.add_argument("--start", default="2025-07-01", help="first UTC day (Binance only)")
     f.add_argument("--intervals", default="1h,1m", help="Binance candle intervals")
     f.add_argument("--no-oi", action="store_true", help="skip open interest (Binance only)")
+    f.add_argument("--end", default=None, help="last UTC day (chd only; default yesterday)")
+
+    r = sub.add_parser("reduce-chd", help="sum downloaded cryptohftdata events into hourly tables")
+    r.add_argument("--symbol", required=True)
+    r.add_argument("--raw", default=None, help="download directory (default <data>/chd/raw)")
+
+    e = sub.add_parser("evaluate", help="validate a model against real liquidations (see liquidus.evaluate)")
+    e.add_argument("--model", default="v1")
+    e.add_argument("--coins", default="holdout", help="'holdout', 'fit', 'all' or a comma-separated list")
+    e.add_argument("--start", default="2025-11-01")
+    e.add_argument("--end", default="2026-10-01", help="exclusive")
+    e.add_argument("--jobs", type=int, default=1)
+    e.add_argument("--no-bootstrap", action="store_true")
+    e.add_argument("--out", default=None, help="write the full result (JSON)")
     args = ap.parse_args(argv)
     if args.cmd == "fetch":
         _fetch(args)
+    elif args.cmd == "reduce-chd":
+        from pathlib import Path
+
+        from .data import chd
+
+        for sym in args.symbol.split(","):
+            print(sym, chd.reduce(sym.upper(), Path(args.raw) if args.raw else None), flush=True)
+    elif args.cmd == "evaluate":
+        _evaluate(args)
 
 
 if __name__ == "__main__":
