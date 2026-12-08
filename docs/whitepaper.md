@@ -329,8 +329,17 @@ market, price breakouts already explain most daily liquidation totals.
 
 The opening flow uses Binance liquidations of the same hour (Section 3.3), and Binance liquidations are
 part of the target. Mass deposited early in an hour can be swept later in the same hour, so this is a
-potential within-hour leak. Lagging the liquidation input by one hour changes the scores as follows:
-RESULT_PENDING.
+potential within-hour leak. Lagging the liquidation input by one hour (`liquidus evaluate --liq-lag 1`)
+changes the scores by at most 0.0003:
+
+| Candle | Hold-out: same hour -> lagged | Fit coins: same hour -> lagged |
+|---|---|---|
+| 1h  | 0.7596 -> 0.7593 | 0.8222 -> 0.8220 |
+| 4h  | 0.7879 -> 0.7877 | 0.8487 -> 0.8485 |
+| 12h | 0.8145 -> 0.8144 | 0.8688 -> 0.8687 |
+| 24h | 0.8313 -> 0.8313 | 0.8782 -> 0.8781 |
+
+The results do not depend on same-hour liquidation information.
 
 ## 7. Evidence from earlier model versions
 
