@@ -44,6 +44,28 @@ def _evaluate(args) -> None:
         evaluate.save(res, args.out)
 
 
+def _train(args) -> None:
+    from . import train as T
+    from .data import store
+
+    over = {"target": args.target, "fit_end": args.fit_end}
+    if args.coins:
+        over["fit_coins"] = [c.strip().upper() for c in args.coins.split(",")]
+    cfg = T.TrainConfig.load(args.config, hl_prior=not args.no_hl_prior, **over)
+    name = args.name or ("v1-nohl" if args.no_hl_prior else "v1-retrained")
+    prior = "no Hyperliquid prior" if cfg.hl_prior is None else "Hyperliquid prior"
+    print(f"training {name}: {len(cfg.fit_coins)} coins, rows before {args.fit_end or 'the configured end'}, "
+          f"target {cfg.target}, {prior}")  # fmt: skip
+    T.prepare(cfg, args.jobs)
+    res = T.train(cfg)
+    desc = f"Retrained from {cfg.model} settings ({prior})."
+    out = T.save_model(T.to_model(res, cfg, name, desc), args.out or store.root() / "models" / f"{name}.json")
+    for side, key in (("L", "long"), ("S", "short")):
+        c = res["coef"][side]
+        print(f"  {key}: class shares " + " ".join(f"{x:.0%}" for x in c.sum(1) / c.sum()))
+    print(f"model written to {out}  (use it with --model {out})")
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(prog="liquidus")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -70,6 +92,15 @@ def main(argv=None) -> None:
     e.add_argument("--no-bootstrap", action="store_true")
     e.add_argument("--out", default=None, help="write the full result (JSON)")
     e.add_argument("--liq-lag", type=int, default=0, help="sensitivity: liquidation input from N hours earlier")
+    t = sub.add_parser("train", help="fit the leverage weights of a model (see liquidus.train)")
+    t.add_argument("--config", default="v1", help="bundled model name or path to a train.json")
+    t.add_argument("--no-hl-prior", action="store_true", help="learn the leverage mix inside every class from data")
+    t.add_argument("--target", choices=["coinalyze", "chd"], default=None, help="hourly target source")
+    t.add_argument("--fit-end", default=None, help="use rows before this UTC day (YYYY-MM-DD)")
+    t.add_argument("--coins", default=None, help="comma-separated fit coins (default: the config's)")
+    t.add_argument("--jobs", type=int, default=1, help="coins simulated in parallel")
+    t.add_argument("--name", default=None)
+    t.add_argument("--out", default=None, help="model file to write (default <data>/models/<name>.json)")
     s = sub.add_parser("serve", help="local chart server (needs the [server] extra)")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8000)
@@ -89,6 +120,8 @@ def main(argv=None) -> None:
             print(sym, chd.reduce(sym.upper(), Path(args.raw) if args.raw else None), flush=True)
     elif args.cmd == "evaluate":
         _evaluate(args)
+    elif args.cmd == "train":
+        _train(args)
     elif args.cmd == "serve":
         from .server import serve
 
