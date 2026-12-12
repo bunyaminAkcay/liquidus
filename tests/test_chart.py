@@ -58,3 +58,20 @@ def test_server_routes(tmp_path, monkeypatch):
         assert cl.get("/api/meta?symbol=bad&tf=1h").status_code == 400
         assert "liquidus" in cl.get("/").text
         assert cl.get("/static/app.js").status_code == 200
+
+
+def test_server_plugins(tmp_path, monkeypatch):
+    pytest.importorskip("httpx")
+    from starlette.testclient import TestClient
+
+    from liquidus.server import create_app
+
+    monkeypatch.setenv("LIQUIDUS_DATA", str(tmp_path))
+    plug = tmp_path / "plug"
+    plug.mkdir()
+    (plug / "extra.js").write_text("window.liquidus.registerIndicator({id: 'x', name: 'X', compute: d => d.c});")
+    with TestClient(create_app(plugins=[str(plug)])) as cl:
+        page = cl.get("/").text
+        assert '<script src="/plugins/0/extra.js"></script>' in page
+        assert page.index("indicators/basic.js") < page.index("/plugins/0/extra.js")
+        assert "registerIndicator" in cl.get("/plugins/0/extra.js").text

@@ -178,7 +178,8 @@ What you see:
 Amounts are in coins of the bar's own daily calibration (Section 5.1 of the whitepaper): no look-ahead.
 Timeframes: 1h, 4h, 12h and 1D, the last 1,000 bars of each (`--bars`).
 
-**Writing an indicator.** Add a script to `src/liquidus/web/indicators/` and load it in `index.html`:
+**Writing an indicator.** Put a script into any folder and start the chart with `liquidus serve --plugins that/folder`
+(repeatable); every `.js` file there is loaded after the built-in indicators. A minimal one:
 
 ```js
 window.liquidus.registerIndicator({

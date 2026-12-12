@@ -41,7 +41,9 @@ def _api_key() -> str:
             if line.startswith("CRYPTOHFTDATA_API_KEY="):
                 key = line.split("=", 1)[1].strip()
     if not key:
-        raise SystemExit("CRYPTOHFTDATA_API_KEY missing (free account at cryptohftdata.com; set it in the environment or .env)")
+        raise SystemExit(
+            "CRYPTOHFTDATA_API_KEY missing (free account at cryptohftdata.com; set it in the environment or .env)"
+        )
     return key
 
 
@@ -103,7 +105,9 @@ def reduce(symbol: str, raw: Path | None = None) -> dict[str, int]:
                 break
         if not files:
             continue
-        x = pd.concat([pd.read_parquet(f, columns=["event_time", "side", "quantity"]) for f in files], ignore_index=True)
+        x = pd.concat(
+            [pd.read_parquet(f, columns=["event_time", "side", "quantity"]) for f in files], ignore_index=True
+        )
         q = pd.to_numeric(x["quantity"], errors="coerce").fillna(0.0)
         if ex == "okx_futures":
             q = q * _okx_contract_values().get(name, 1.0)

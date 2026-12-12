@@ -16,12 +16,13 @@ import threading
 import time
 from contextlib import asynccontextmanager
 from importlib import resources
+from pathlib import Path
 
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.requests import Request
-from starlette.responses import FileResponse, JSONResponse, Response
+from starlette.responses import HTMLResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -76,9 +77,22 @@ def available_symbols() -> list[str]:
 
 
 def create_app(
-    model: str = "v1", bars: int = 1000, refresh_minutes: int = 0, preload: list[str] | None = None
+    model: str = "v1",
+    bars: int = 1000,
+    refresh_minutes: int = 0,
+    preload: list[str] | None = None,
+    plugins: list[str] | None = None,
 ) -> Starlette:
+    """The chart app. `plugins`: folders whose *.js files are loaded after the built-in indicators
+    (each file registers indicators through window.liquidus.registerIndicator)."""
     models = Models(model, bars)
+    plugin_dirs = [Path(d).resolve() for d in plugins or []]
+    tags = "".join(
+        f'<script src="/plugins/{i}/{f.name}"></script>\n'
+        for i, d in enumerate(plugin_dirs)
+        for f in sorted(d.glob("*.js"))
+    )
+    page = WEB.joinpath("index.html").read_text().replace("<!-- plugins -->", tags)
 
     def args(req: Request):
         sym = req.query_params.get("symbol", "BTCUSDT").upper()
@@ -133,7 +147,7 @@ def create_app(
         return JSONResponse(await run_in_threadpool(m.profile, tf, i))
 
     async def index(req):
-        return FileResponse(str(WEB.joinpath("index.html")))
+        return HTMLResponse(page)
 
     async def refresher():
         while True:
@@ -160,6 +174,7 @@ def create_app(
             Route("/api/heatmap", heatmap),
             Route("/api/profile", profile),
             Mount("/static", StaticFiles(directory=str(WEB))),
+            *[Mount(f"/plugins/{i}", StaticFiles(directory=str(d))) for i, d in enumerate(plugin_dirs)],
         ],
         lifespan=lifespan,
     )
@@ -199,9 +214,9 @@ def _rebuild(models: Models, sym: str) -> None:
 
 
 def serve(host: str = "127.0.0.1", port: int = 8000, model: str = "v1", bars: int = 1000, refresh: int = 0,
-          preload: list[str] | None = None) -> None:  # fmt: skip
+          preload: list[str] | None = None, plugins: list[str] | None = None) -> None:  # fmt: skip
     import uvicorn
 
-    app = create_app(model, bars, refresh, preload)
+    app = create_app(model, bars, refresh, preload, plugins)
     print(f"liquidus chart: http://{host}:{port}/?symbol={(preload or ['BTCUSDT'])[0]}", flush=True)
     uvicorn.run(app, host=host, port=port, log_level="warning")

@@ -108,6 +108,7 @@ def main(argv=None) -> None:
     s.add_argument("--bars", type=int, default=1000, help="bars kept per timeframe")
     s.add_argument("--refresh", type=int, default=0, help="download new data every N minutes (0 = off)")
     s.add_argument("--symbol", default="", help="comma-separated coins to build at start")
+    s.add_argument("--plugins", action="append", default=[], help="folder of extra indicator .js files (repeatable)")
     args = ap.parse_args(argv)
     if args.cmd == "fetch":
         _fetch(args)
@@ -126,7 +127,7 @@ def main(argv=None) -> None:
         from .server import serve
 
         syms = [x.strip().upper() for x in args.symbol.split(",") if x.strip()]
-        serve(args.host, args.port, args.model, args.bars, args.refresh, syms)
+        serve(args.host, args.port, args.model, args.bars, args.refresh, syms, args.plugins)
 
 
 if __name__ == "__main__":

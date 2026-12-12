@@ -162,7 +162,8 @@ def first_continuous(symbol: str, source: str = "binance") -> int:
 def fivemin(hourly_df: pd.DataFrame, symbol: str, source: str = "binance") -> pd.DataFrame:
     """5-minute simulation table covering the hours of `hourly_df`.
 
-    Columns: t, hour, open/high/low/close/volume (from 1-minute candles where stored, else 5-minute ones), oi_start/oi_end (5-minute OI),
+    Columns: t, hour, open/high/low/close/volume (from 1-minute candles where stored, else 5-minute ones),
+    oi_start/oi_end (5-minute OI),
     liq_long_flow/liq_short_flow (the hour's flow liquidations spread over its 5-minute bars by volume).
     """
     hours = hourly_df["t"].to_numpy()
