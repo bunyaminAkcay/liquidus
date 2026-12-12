@@ -12,9 +12,8 @@ number in this README can be reproduced from public data with one command.
 - Method in detail: [whitepaper](docs/whitepaper.md)
 - License: [Elastic License 2.0](LICENSE) (source-available, free to self-host)
 
-> **Status.** The model (v1), the data downloaders, the validation command and the local chart are
-> complete. The training command is being extracted from the research codebase and will follow (see the
-> [roadmap](#roadmap)).
+> **Status.** The model (v1), the data downloaders, the validation and training commands and the local
+> chart are complete. The forward test of v1 is running (see the [roadmap](#roadmap)).
 
 ## Contents
 
@@ -24,13 +23,14 @@ number in this README can be reproduced from public data with one command.
 4. [Installation](#installation)
 5. [Running the chart locally](#running-the-chart-locally)
 6. [Reproducing the validation](#reproducing-the-validation)
-7. [Using the model from Python](#using-the-model-from-python)
-8. [Repository layout](#repository-layout)
-9. [Limitations](#limitations)
-10. [Roadmap](#roadmap)
-11. [Contributing](#contributing)
-12. [License](#license)
-13. [Citing](#citing)
+7. [Training](#training)
+8. [Using the model from Python](#using-the-model-from-python)
+9. [Repository layout](#repository-layout)
+10. [Limitations](#limitations)
+11. [Roadmap](#roadmap)
+12. [Contributing](#contributing)
+13. [License](#license)
+14. [Citing](#citing)
 
 ## What it does
 
@@ -215,6 +215,44 @@ Two data details are handled automatically. A few coins have holes in Binance's 
 2022); the simulation then starts after the last hole. The liquidation archive misses a few days (Bybit 38,
 Binance 2, OKX 2; listed in [`chd_gaps.json`](src/liquidus/data/chd_gaps.json)); those days are not scored.
 
+## Training
+
+`liquidus train` refits the leverage weights of a model: one shared set of weights for all fit coins,
+plus a per-coin scale and baseline (pooled Poisson fit; details in the
+[whitepaper](docs/whitepaper.md)). The lifetimes, bands, closure and FOMO curve stay as configured in
+[`models/v1/train.json`](src/liquidus/models/v1/train.json).
+
+```bash
+FIT=BTCUSDT,ETHUSDT,ZECUSDT,SOLUSDT,HYPEUSDT,XRPUSDT,NEARUSDT,BNBUSDT,1000PEPEUSDT,DOGEUSDT,ENAUSDT,AKEUSDT
+liquidus fetch binance --symbol $FIT
+liquidus fetch coinalyze --symbol $FIT        # needs a free COINALYZE_API_KEY
+
+liquidus train --jobs 3                         # with the Hyperliquid leverage prior (as v1)
+liquidus train --no-hl-prior                    # leverage mix learned from liquidations only
+liquidus evaluate --model data/models/v1-nohl.json --coins holdout --jobs 3
+```
+
+The target is three-exchange liquidations: hourly where Coinalyze has hourly data, daily totals before
+that. `--target chd` uses the public cryptohftdata hourly tables instead; `--fit-end` and `--coins`
+change the window and the coin set.
+
+**How close is a refit to v1?** Coinalyze keeps hourly data for about 80 days, so v1's hourly rows (which
+we accumulated over months) cannot be downloaded again. With today's data the refit's weights differ
+from v1's by up to 6 % (class shares within one percentage point); given v1's own data record, the same
+code reproduces v1's weights to 1e-6. Scores on the 10 holdout coins (2025-11-01 to 2026-10-01, same data
+for all three):
+
+| Model | 1h | 4h | 12h | 24h |
+|---|---|---|---|---|
+| v1 (frozen) | 0.761 | 0.790 | 0.817 | 0.834 |
+| `liquidus train` (refit, Hyperliquid prior) | 0.761 | 0.790 | 0.817 | 0.834 |
+| `liquidus train --no-hl-prior` | 0.761 | 0.789 | 0.814 | 0.831 |
+
+Without the Hyperliquid prior the model loses up to 0.003 R² and needs 22 instead of 8 free weights per
+side. Its long side also moves weight into the long-lived class (46 % instead of 20 %): liquidation data
+alone separates the lifetime classes only weakly, and the prior fixes their leverage mix from observed
+positions.
+
 ## Using the model from Python
 
 ```python
@@ -248,8 +286,9 @@ src/liquidus/
   data/         store (CSV files), binance, coinalyze, chd (public archive), venues, dataset (model inputs)
   fit.py        Poisson deviance, pseudo-R², non-negative Poisson regression
   evaluate.py   validation against real liquidations
+  train.py      pooled fit of the leverage weights (`liquidus train`); models/v1/train.json has v1's settings
   chart.py      the chart model (recorded heatmap, calibrated amounts, cache)
-  server.py     `liquidus serve`
+  server.py     `liquidus serve` (`--plugins` folders add indicators)
   web/          the chart page (lightweight-charts) and indicator plug-ins
   cli.py        the `liquidus` command
 tests/          unit tests and the v1 golden test
@@ -271,13 +310,13 @@ docs/           whitepaper, validation results, freeze record
 - **Calibration lags.** Daily scales come from the previous 120 days; a sudden regime change takes days
   to absorb.
 - **Training data.** v1 was fitted on accumulated Coinalyze data that cannot be redistributed. The
-  evaluation is exactly reproducible; a refit on public data will be close to v1 but not identical.
+  evaluation is exactly reproducible; a refit on today's data is close to v1 but not identical
+  (see [Training](#training)).
 - **Not financial advice.** The map shows conditional amounts, not probabilities of price paths.
 
 ## Roadmap
 
 - Sub-hour timeframes (5m, 15m, 30m) and a live, still-forming bar in the local chart.
-- `liquidus train`: refit the leverage structure; `--no-hl-prior` to learn it from liquidations only.
 - Forward-test result for v1 (after 1 Jan 2027).
 - `liquidus hl-prior`: rebuild the Hyperliquid leverage prior from raw data.
 
