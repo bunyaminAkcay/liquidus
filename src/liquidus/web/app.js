@@ -404,7 +404,8 @@ Indicators are plug-ins: window.liquidus.registerIndicator({...}); see indicator
   }
 
   // ------------------------------------------------------------------ indicator plug-ins
-  // registerIndicator({ id, name, color, pane: "price" | "own", compute(data) -> { lineName: values[] } })
+  // registerIndicator({ id, name, color, colors?: { lineName: color }, pane: "price" | "own",
+  //                     compute(data) -> values[] | { lineName: values[] } })
   // data: { t, o, h, l, c, v, liqL, liqS, predL, predS } (arrays, one value per bar; null where unknown).
   const INDICATORS = [], IND_VALUES = {}, IND_SERIES = {};
   const IND_KEY = "liquidus.indicators";
@@ -431,8 +432,9 @@ Indicators are plug-ins: window.liquidus.registerIndicator({...}); see indicator
       IND_VALUES[ind.id] = vals;
       const pane = ind.pane === "own" ? own++ : 0;
       if (pane > 0) IND_PANE[ind.id] = pane;
-      IND_SERIES[ind.id] = Object.values(vals).map((arr) => {
-        const s = chart.addSeries(LC.LineSeries, { color: ind.color, lineWidth: 1.5, lastValueVisible: false, priceLineVisible: false }, pane);
+      IND_SERIES[ind.id] = Object.entries(vals).map(([line, arr]) => {
+        const color = (ind.colors && ind.colors[line]) || ind.color;
+        const s = chart.addSeries(LC.LineSeries, { color, lineWidth: 1.5, lastValueVisible: false, priceLineVisible: false }, pane);
         s.setData(data.t.map((x, i) => (arr[i] == null || Number.isNaN(arr[i]) ? { time: x } : { time: x, value: arr[i] })));
         if (pane > 0) s.priceScale().applyOptions({ mode: LC.PriceScaleMode.Normal });
         return s;
