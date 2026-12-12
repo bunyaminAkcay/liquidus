@@ -94,12 +94,12 @@ on Binance + Bybit + OKX, from the public [cryptohftdata](https://www.cryptohftd
 
 | Candle | v1 | price only | volume only | v1 - price (95 % CI) | long / short (v1) |
 |---|---|---|---|---|---|
-| 1h  | **0.760** | 0.687 | 0.429 | +0.073 [+0.060, +0.089] | 0.797 / 0.722 |
-| 4h  | **0.788** | 0.712 | 0.454 | +0.076 [+0.060, +0.098] | 0.823 / 0.753 |
-| 12h | **0.815** | 0.736 | 0.487 | +0.079 [+0.059, +0.108] | 0.845 / 0.784 |
-| 24h | **0.831** | 0.746 | 0.498 | +0.085 [+0.060, +0.122] | 0.853 / 0.809 |
+| 1h  | **0.760** | 0.687 | 0.429 | +0.073 [+0.061, +0.089] | 0.797 / 0.724 |
+| 4h  | **0.789** | 0.712 | 0.454 | +0.077 [+0.061, +0.099] | 0.823 / 0.754 |
+| 12h | **0.816** | 0.736 | 0.487 | +0.080 [+0.060, +0.109] | 0.845 / 0.787 |
+| 24h | **0.833** | 0.746 | 0.498 | +0.087 [+0.062, +0.123] | 0.854 / 0.812 |
 
-The heatmap beats price alone on 19 of 20 coin-sides at 1h, 4h and 12h, and on 18 of 20 at 24h.
+The heatmap beats price alone on 19 of 20 coin-sides at every timeframe (all but LIT short).
 
 **12 fit coins** (BTC, ETH, ZEC, SOL, HYPE, XRP, NEAR, BNB, 1000PEPE, DOGE, ENA, AKE):
 
@@ -244,11 +244,11 @@ for all three):
 
 | Model | 1h | 4h | 12h | 24h |
 |---|---|---|---|---|
-| v1 (frozen) | 0.761 | 0.790 | 0.817 | 0.834 |
-| `liquidus train` (refit, Hyperliquid prior) | 0.761 | 0.790 | 0.817 | 0.834 |
-| `liquidus train --no-hl-prior` | 0.761 | 0.789 | 0.814 | 0.831 |
+| v1 (frozen) | 0.760 | 0.789 | 0.816 | 0.833 |
+| `liquidus train` (refit, Hyperliquid prior) | 0.760 | 0.789 | 0.816 | 0.833 |
+| `liquidus train --no-hl-prior` | 0.760 | 0.787 | 0.813 | 0.830 |
 
-Without the Hyperliquid prior the model loses up to 0.003 R² and needs 22 instead of 8 free weights per
+Without the Hyperliquid prior the model loses up to 0.0034 R² and needs 22 instead of 8 free weights per
 side. Its long side also moves weight into the long-lived class (46 % instead of 20 %): liquidation data
 alone separates the lifetime classes only weakly, and the prior fixes their leverage mix from observed
 positions.
