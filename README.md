@@ -5,9 +5,12 @@
 **Try it live, free and without sign-up: [liquidus.app](https://liquidus.app)** – the hosted chart runs this model on
 the top 50 Binance perpetuals.
 
-[![BTC on liquidus.app: liquidation heatmap behind the candles, the map of the selected bar as a profile on the right, and the estimated liquidations if price moved to the cursor](docs/img/liquidus-app-btc-4h.png)](https://liquidus.app/chart?symbol=BTCUSDT&tf=4h)
+![The liquidus chart (liquidus serve) on BTCUSDT 1h: liquidation heatmap behind the candles, the map of the selected bar as a profile on the right, the cell grid and estimated liquidations in the info box](docs/img/liquidus-chart-btc-1h.png)
 
-<sub>BTCUSDT 4h on liquidus.app. Brighter = more positions would be liquidated at that price (longs below, shortsabove). The box shows, for the bar under the cursor, the reported and modelled liquidations and how much would beliquidated if price moved to the cursor; the bottom pane compares reported liquidations with the model hour by hour.</sub>
+<sub>The chart in this repository (`liquidus serve`), BTCUSDT 1h. Brighter = more positions would be liquidated
+at that price (longs below, shorts above). The box shows the map around the bar under the cursor and how much
+would be liquidated if price moved to the cursor; the bottom pane compares reported liquidations with the model
+hour by hour. [liquidus.app](https://liquidus.app) runs the same model with more drawing tools and indicators.</sub>
 
 Most liquidation heatmaps are drawn from assumptions (a few fixed leverage levels around recent prices) and
 are never checked. liquidus simulates where leveraged positions sit, learns the leverage structure from
