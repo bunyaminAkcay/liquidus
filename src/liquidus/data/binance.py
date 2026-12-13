@@ -51,7 +51,7 @@ def _http(url: str) -> bytes | None:
                 time.sleep(2**attempt * 5)
                 continue
             raise
-        except OSError:                    # URLError, read timeouts, reset connections: retry
+        except OSError:  # URLError, read timeouts, reset connections: retry
             time.sleep(2**attempt)
     raise RuntimeError(f"download failed: {url}")
 
@@ -204,7 +204,7 @@ def listing_date(symbol: str) -> dt.date | None:
 def update(symbol: str, start: dt.date, intervals: list[str], with_oi: bool = True) -> None:
     end = dt.datetime.now(dt.UTC).date()
     listed = listing_date(symbol)
-    if listed and listed > start:          # don't probe the archive day by day for the years before listing
+    if listed and listed > start:  # don't probe the archive day by day for the years before listing
         print(f"  {symbol} listed {listed}: starting there", flush=True)
         start = listed
     for iv in intervals:
