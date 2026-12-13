@@ -77,7 +77,8 @@ Keep pull requests focused: one change per PR is much easier to review and to va
 
 liquidus is licensed under the Elastic License 2.0. Before your first pull request can be merged you need
 to sign the [Contributor License Agreement](CLA.md) once; the CLA bot asks you on your first pull request
-and signing is a single comment.
+and signing is a single comment on the pull request:
+`I have read the CLA Document and I hereby sign the CLA`.
 
 Why: the CLA lets the maintainer keep offering liquidus under its current license, change the license in
 the future if needed, and use contributions in the hosted service at liquidus.app. You keep the

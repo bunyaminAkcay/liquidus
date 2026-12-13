@@ -1,7 +1,5 @@
 # Individual Contributor License Agreement
 
-> DRAFT — to be reviewed before the repository is made public.
-
 By signing this agreement ("Agreement"), you ("You") accept the following terms for every
 contribution You submit to the liquidus project ("Contribution"). The project maintainer is
 Bunyamin Akcay ("Maintainer").
