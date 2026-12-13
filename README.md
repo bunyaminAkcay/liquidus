@@ -1,5 +1,7 @@
 # liquidus
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25162435.svg)](https://doi.org/10.5281/zenodo.25162435)
+
 **A liquidation heatmap for crypto perpetual futures that is fitted to, and tested against, real liquidations.**
 
 **Try it live, free and without sign-up: [liquidus.app](https://liquidus.app)** – the hosted chart runs this model on
@@ -347,7 +349,19 @@ licensing notices. See [NOTICE](NOTICE).
 
 ## Citing
 
-If you use liquidus in research, please cite the whitepaper; see [CITATION.cff](CITATION.cff).
+If you use liquidus in research, please cite it with its DOI, [10.5281/zenodo.25162435](https://doi.org/10.5281/zenodo.25162435) (all versions; Zenodo
+also lists a DOI per release). GitHub's "Cite this repository" button gives the same entry from
+[CITATION.cff](CITATION.cff):
+
+```bibtex
+@software{akcay_liquidus,
+  author  = {Akcay, Bunyamin},
+  title   = {liquidus: a liquidation heatmap fitted to and validated against real liquidations},
+  year    = {2026},
+  doi     = {10.5281/zenodo.25162435},
+  url     = {https://github.com/bunyaminAkcay/liquidus}
+}
+```
 
 ## AI assistance
 

@@ -1,7 +1,7 @@
 # liquidus: a liquidation heatmap fitted to and validated against real liquidations
 
 Bunyamin Akcay. Version 1.0 draft, December 2026.
-Code: <https://github.com/bunyaminAkcay/liquidus> · Hosted chart: <https://liquidus.app>
+Code: <https://github.com/bunyaminAkcay/liquidus> · Hosted chart: <https://liquidus.app> · DOI: [10.5281/zenodo.25162435](https://doi.org/10.5281/zenodo.25162435)
 
 ## Abstract
 
