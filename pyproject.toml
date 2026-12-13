@@ -3,7 +3,7 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "liquidus"
+name = "liquidus-heatmap"   # the PyPI name "liquidus" is taken; the import name stays `liquidus`
 version = "0.1.1"
 description = "Liquidation heatmap model for crypto perpetual futures, validated against real liquidations."
 readme = "README.md"
@@ -15,6 +15,25 @@ dependencies = [
     "pandas>=2.2",
     "numba>=0.60",
 ]
+
+authors = [{ name = "Bunyamin Akcay" }]
+keywords = ["liquidation heatmap", "liquidations", "crypto", "perpetual futures", "open interest", "binance"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Science/Research",
+    "License :: Other/Proprietary License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Office/Business :: Financial :: Investment",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
+
+[project.urls]
+Homepage = "https://liquidus.app"
+Source = "https://github.com/bunyaminAkcay/liquidus"
+Documentation = "https://github.com/bunyaminAkcay/liquidus/blob/main/docs/whitepaper.md"
+Issues = "https://github.com/bunyaminAkcay/liquidus/issues"
+DOI = "https://doi.org/10.5281/zenodo.25162435"
 
 [project.optional-dependencies]
 server = ["starlette>=0.40", "uvicorn>=0.30"]

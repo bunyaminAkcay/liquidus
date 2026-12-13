@@ -7,7 +7,7 @@
 **Try it live, free and without sign-up: [liquidus.app](https://liquidus.app)** – the hosted chart runs this model on
 the top 50 Binance perpetuals.
 
-![The liquidus chart (liquidus serve) on BTCUSDT 1h: liquidation heatmap behind the candles, the map of the selected bar as a profile on the right, the cell grid and estimated liquidations in the info box](docs/img/liquidus-chart-btc-1h.png)
+![The liquidus chart (liquidus serve) on BTCUSDT 1h: liquidation heatmap behind the candles, the map of the selected bar as a profile on the right, the cell grid and estimated liquidations in the info box](https://raw.githubusercontent.com/bunyaminAkcay/liquidus/main/docs/img/liquidus-chart-btc-1h.png)
 
 <sub>The chart in this repository (`liquidus serve`), BTCUSDT 1h. Brighter = more positions would be liquidated
 at that price (longs below, shorts above). The box shows the map around the bar under the cursor and how much
@@ -21,15 +21,15 @@ actually happened it explains: on coins it was never fitted on, and against a pr
 validation number in this README can be reproduced from public data with one command.
 
 - Hosted chart: [liquidus.app](https://liquidus.app) (more drawing tools and indicators than the local chart)
-- Method in detail: [whitepaper](docs/whitepaper.md)
-- License: [Elastic License 2.0](LICENSE) (source-available, free to self-host)
+- Method in detail: [whitepaper](https://github.com/bunyaminAkcay/liquidus/blob/main/docs/whitepaper.md)
+- License: [Elastic License 2.0](https://github.com/bunyaminAkcay/liquidus/blob/main/LICENSE) (source-available, free to self-host)
 
 > **Status.** The model (v1), the data downloaders, the validation and training commands and the local
 > chart are complete. The forward test of v1 is running (see the [roadmap](#roadmap)).
 
 > **Not financial advice.** liquidus shows model estimates, not observed positions, and it does not predict
 > where price goes. Nothing here is investment advice or a trading signal; trading leveraged derivatives can
-> lose more than your deposit. The software comes without warranty (see the [license](LICENSE)).
+> lose more than your deposit. The software comes without warranty (see the [license](https://github.com/bunyaminAkcay/liquidus/blob/main/LICENSE)).
 
 ## Contents
 
@@ -60,7 +60,7 @@ their liquidation price and leave no trace in liquidation data.
 
 ## How it works
 
-The short version (the [whitepaper](docs/whitepaper.md) has every equation):
+The short version (the [whitepaper](https://github.com/bunyaminAkcay/liquidus/blob/main/docs/whitepaper.md) has every equation):
 
 1. **Positions open where price trades.** Every 5 minutes, the change in Binance open interest (OI), plus
    the positions that were liquidated or closed voluntarily in the meantime, tells us how much new position
@@ -121,7 +121,7 @@ The heatmap beats price alone on 19 of 20 coin-sides at every timeframe (all but
 | 12h    | **0.869** | 0.818      | 0.477       | +0.051 [+0.039, +0.067] | 0.885 / 0.853     |
 | 24h    | **0.878** | 0.823      | 0.473       | +0.056 [+0.041, +0.079] | 0.894 / 0.863     |
 
-Per-coin results: [`docs/validation/`](docs/validation/).
+Per-coin results: [`docs/validation/`](https://github.com/bunyaminAkcay/liquidus/tree/main/docs/validation/).
 
 **How to read these numbers:**
 
@@ -131,13 +131,21 @@ Per-coin results: [`docs/validation/`](docs/validation/).
   between model variants. That makes them somewhat optimistic.
 - The fully independent test is the **forward test**. v1 was frozen on 7 Dec 2026 and its fingerprint was
   timestamped on the Bitcoin blockchain before the test window (9 Dec 2026 to 1 Jan 2027) started; see
-  [`docs/freeze/v1.md`](docs/freeze/v1.md). The result will be published here whatever it shows.
+  [`docs/freeze/v1.md`](https://github.com/bunyaminAkcay/liquidus/blob/main/docs/freeze/v1.md). The result will be published here whatever it shows.
 - Where the map does not help: BTC at 12h and 24h, and the short side of LIT and AKE (details in the
   whitepaper).
 
 ## Installation
 
 Python 3.11 or newer.
+
+From PyPI (the package is called `liquidus-heatmap`; the command and the import are `liquidus`):
+
+```bash
+pip install "liquidus-heatmap[chd,server]"
+```
+
+From source (needed to run the tests or change the code):
 
 ```bash
 git clone https://github.com/bunyaminAkcay/liquidus.git
@@ -224,14 +232,14 @@ perpetual the archive covers. `--start` and `--end` change the window.
 
 Two data details are handled automatically. A few coins have holes in Binance's own candle archive (ZEC in
 2022); the simulation then starts after the last hole. The liquidation archive misses a few days (Bybit 38,
-Binance 2, OKX 2; listed in [`chd_gaps.json`](src/liquidus/data/chd_gaps.json)); those days are not scored.
+Binance 2, OKX 2; listed in [`chd_gaps.json`](https://github.com/bunyaminAkcay/liquidus/blob/main/src/liquidus/data/chd_gaps.json)); those days are not scored.
 
 ## Training
 
 `liquidus train` refits the leverage weights of a model: one shared set of weights for all fit coins,
 plus a per-coin scale and baseline (pooled Poisson fit; details in the
-[whitepaper](docs/whitepaper.md)). The lifetimes, bands, closure and FOMO curve stay as configured in
-[`models/v1/train.json`](src/liquidus/models/v1/train.json).
+[whitepaper](https://github.com/bunyaminAkcay/liquidus/blob/main/docs/whitepaper.md)). The lifetimes, bands, closure and FOMO curve stay as configured in
+[`models/v1/train.json`](https://github.com/bunyaminAkcay/liquidus/blob/main/src/liquidus/models/v1/train.json).
 
 ```bash
 FIT=BTCUSDT,ETHUSDT,ZECUSDT,SOLUSDT,HYPEUSDT,XRPUSDT,NEARUSDT,BNBUSDT,1000PEPEUSDT,DOGEUSDT,ENAUSDT,AKEUSDT
@@ -334,24 +342,24 @@ docs/           whitepaper, validation results, freeze record
 ## Contributing
 
 Bug reports, data sources, stronger baselines, model ideas with evidence and documentation are all
-welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. In short:
+welcome. Please read [CONTRIBUTING.md](https://github.com/bunyaminAkcay/liquidus/blob/main/CONTRIBUTING.md) first. In short:
 
 - Model changes come with `liquidus evaluate` numbers before and after, on both coin sets.
 - No look-ahead: a prediction for an hour may only use data from before that hour.
 - v1 is frozen. A test pins its output; a change that alters it becomes a new model version.
-- A one-time [Contributor License Agreement](CLA.md) is required before a pull request can be merged.
+- A one-time [Contributor License Agreement](https://github.com/bunyaminAkcay/liquidus/blob/main/CLA.md) is required before a pull request can be merged.
 
 ## License
 
-[Elastic License 2.0](LICENSE). You may use, copy, modify and self-host liquidus, including for your own
+[Elastic License 2.0](https://github.com/bunyaminAkcay/liquidus/blob/main/LICENSE). You may use, copy, modify and self-host liquidus, including for your own
 trading. You may not offer it to third parties as a hosted or managed service, and you may not remove the
-licensing notices. See [NOTICE](NOTICE).
+licensing notices. See [NOTICE](https://github.com/bunyaminAkcay/liquidus/blob/main/NOTICE).
 
 ## Citing
 
 If you use liquidus in research, please cite it with its DOI, [10.5281/zenodo.25162435](https://doi.org/10.5281/zenodo.25162435) (all versions; Zenodo
 also lists a DOI per release). GitHub's "Cite this repository" button gives the same entry from
-[CITATION.cff](CITATION.cff):
+[CITATION.cff](https://github.com/bunyaminAkcay/liquidus/blob/main/CITATION.cff):
 
 ```bibtex
 @software{akcay_liquidus,
