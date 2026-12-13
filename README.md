@@ -7,9 +7,7 @@ the top 50 Binance perpetuals.
 
 [![BTC on liquidus.app: liquidation heatmap behind the candles, the map of the selected bar as a profile on the right, and the estimated liquidations if price moved to the cursor](docs/img/liquidus-app-btc-4h.png)](https://liquidus.app/chart?symbol=BTCUSDT&tf=4h)
 
-<sub>BTCUSDT 4h on liquidus.app. Brighter = more positions would be liquidated at that price (longs below, shorts
-above). The box shows, for the bar under the cursor, the reported and modelled liquidations and how much would be
-liquidated if price moved to the cursor; the bottom pane compares reported liquidations with the model hour by hour.</sub>
+<sub>BTCUSDT 4h on liquidus.app. Brighter = more positions would be liquidated at that price (longs below, shortsabove). The box shows, for the bar under the cursor, the reported and modelled liquidations and how much would beliquidated if price moved to the cursor; the bottom pane compares reported liquidations with the model hour by hour.</sub>
 
 Most liquidation heatmaps are drawn from assumptions (a few fixed leverage levels around recent prices) and
 are never checked. liquidus simulates where leveraged positions sit, learns the leverage structure from
@@ -23,6 +21,10 @@ validation number in this README can be reproduced from public data with one com
 
 > **Status.** The model (v1), the data downloaders, the validation and training commands and the local
 > chart are complete. The forward test of v1 is running (see the [roadmap](#roadmap)).
+
+> **Not financial advice.** liquidus shows model estimates, not observed positions, and it does not predict
+> where price goes. Nothing here is investment advice or a trading signal; trading leveraged derivatives can
+> lose more than your deposit. The software comes without warranty (see the [license](LICENSE)).
 
 ## Contents
 
@@ -58,28 +60,23 @@ The short version (the [whitepaper](docs/whitepaper.md) has every equation):
 1. **Positions open where price trades.** Every 5 minutes, the change in Binance open interest (OI), plus
    the positions that were liquidated or closed voluntarily in the meantime, tells us how much new position
    mass opened. It is spread over that bar's price range.
-
 2. **Each position gets a liquidation price from its leverage.** For an isolated-margin USDT contract, a
    long at leverage *l* is liquidated about `1/l` below entry: a 50x long about 1.6 % below, a 10x long about
    10 %. The leverage mix is a weighted set of 11 buckets from 1x to 125x, each a small bell curve on the
    log-leverage axis, compressed to each coin's exchange maximum (125x for BTC, 10x for some small coins).
-
 3. **Positions have lifetimes.** v1 uses three lifetime classes per side: minutes (30 min long / 15 min
    short), days (5 d long / 2 d short) and months (about 6 months). Positions close at a constant rate. When
    the market turns volatile, positions open and close faster (the *FOMO multiplier*, checked against
    Hyperliquid trading). When OI falls by more than liquidations and normal closing explain, every class is
    cut by the same fraction (*global closure*).
-
 4. **Price sweeps the map.** When a bar's low reaches long liquidation levels (or its high reaches short
    ones), that mass is liquidated and removed. The model's output is the swept amount per bar; the heatmap
    is the mass still waiting at each price.
-
 5. **The leverage structure is learned from real liquidations.** The weight of every (lifetime, leverage)
    combination is fitted jointly on 12 coins by Poisson regression against the hourly liquidations of
    Binance + Bybit + OKX. Inside the short- and mid-lived classes the leverage mix comes from about 198,000
    Hyperliquid accounts, where every position's leverage is public. The long-lived class is fitted freely
    within 1x-30x. In total the leverage structure has 16 free parameters.
-
 6. **Daily calibration.** Raw heatmap units mean little. Every UTC day, a small regression on the previous
    120 days of real liquidations (recent days weigh more) converts swept mass into coins. Only earlier
    days are used, so there is no look-ahead.
@@ -101,23 +98,23 @@ on Binance + Bybit + OKX, from the public [cryptohftdata](https://www.cryptohftd
 
 **10 hold-out coins** (UNI, SUI, ADA, WLD, PUMP, INJ, TRUMP, TAO, LIT, FIL), not used to fit the model:
 
-| Candle | v1 | price only | volume only | v1 - price (95 % CI) | long / short (v1) |
-|---|---|---|---|---|---|
-| 1h  | **0.760** | 0.687 | 0.429 | +0.073 [+0.061, +0.089] | 0.797 / 0.724 |
-| 4h  | **0.789** | 0.712 | 0.454 | +0.077 [+0.061, +0.099] | 0.823 / 0.754 |
-| 12h | **0.816** | 0.736 | 0.487 | +0.080 [+0.060, +0.109] | 0.845 / 0.787 |
-| 24h | **0.833** | 0.746 | 0.498 | +0.087 [+0.062, +0.123] | 0.854 / 0.812 |
+| Candle | v1              | price only | volume only | v1 - price (95 % CI)    | long / short (v1) |
+| ------ | --------------- | ---------- | ----------- | ----------------------- | ----------------- |
+| 1h     | **0.760** | 0.687      | 0.429       | +0.073 [+0.061, +0.089] | 0.797 / 0.724     |
+| 4h     | **0.789** | 0.712      | 0.454       | +0.077 [+0.061, +0.099] | 0.823 / 0.754     |
+| 12h    | **0.816** | 0.736      | 0.487       | +0.080 [+0.060, +0.109] | 0.845 / 0.787     |
+| 24h    | **0.833** | 0.746      | 0.498       | +0.087 [+0.062, +0.123] | 0.854 / 0.812     |
 
 The heatmap beats price alone on 19 of 20 coin-sides at every timeframe (all but LIT short).
 
 **12 fit coins** (BTC, ETH, ZEC, SOL, HYPE, XRP, NEAR, BNB, 1000PEPE, DOGE, ENA, AKE):
 
-| Candle | v1 | price only | volume only | v1 - price (95 % CI) | long / short (v1) |
-|---|---|---|---|---|---|
-| 1h  | **0.822** | 0.771 | 0.447 | +0.052 [+0.045, +0.061] | 0.841 / 0.803 |
-| 4h  | **0.849** | 0.798 | 0.463 | +0.051 [+0.042, +0.063] | 0.865 / 0.833 |
-| 12h | **0.869** | 0.818 | 0.477 | +0.051 [+0.039, +0.067] | 0.885 / 0.853 |
-| 24h | **0.878** | 0.823 | 0.473 | +0.056 [+0.041, +0.079] | 0.894 / 0.863 |
+| Candle | v1              | price only | volume only | v1 - price (95 % CI)    | long / short (v1) |
+| ------ | --------------- | ---------- | ----------- | ----------------------- | ----------------- |
+| 1h     | **0.822** | 0.771      | 0.447       | +0.052 [+0.045, +0.061] | 0.841 / 0.803     |
+| 4h     | **0.849** | 0.798      | 0.463       | +0.051 [+0.042, +0.063] | 0.865 / 0.833     |
+| 12h    | **0.869** | 0.818      | 0.477       | +0.051 [+0.039, +0.067] | 0.885 / 0.853     |
+| 24h    | **0.878** | 0.823      | 0.473       | +0.056 [+0.041, +0.079] | 0.894 / 0.863     |
 
 Per-coin results: [`docs/validation/`](docs/validation/).
 
@@ -150,10 +147,10 @@ chart), `[dev]` (tests and linting).
 Data goes to `./data` unless `LIQUIDUS_DATA` points elsewhere. API keys are read from the environment or
 from a `.env` file in the working directory (never commit it):
 
-| Key | Needed for | How to get it |
-|---|---|---|
-| `CRYPTOHFTDATA_API_KEY` | validation data (`liquidus fetch chd`) | free account at cryptohftdata.com |
-| `COINALYZE_API_KEY` | recent liquidations for a live chart (`liquidus fetch coinalyze`) | free account at coinalyze.net |
+| Key                       | Needed for                                                          | How to get it                     |
+| ------------------------- | ------------------------------------------------------------------- | --------------------------------- |
+| `CRYPTOHFTDATA_API_KEY` | validation data (`liquidus fetch chd`)                            | free account at cryptohftdata.com |
+| `COINALYZE_API_KEY`     | recent liquidations for a live chart (`liquidus fetch coinalyze`) | free account at coinalyze.net     |
 
 Binance data needs no key.
 
@@ -251,11 +248,11 @@ from v1's by up to 6 % (class shares within one percentage point); given v1's ow
 code reproduces v1's weights to 1e-6. Scores on the 10 holdout coins (2025-11-01 to 2026-10-01, same data
 for all three):
 
-| Model | 1h | 4h | 12h | 24h |
-|---|---|---|---|---|
-| v1 (frozen) | 0.760 | 0.789 | 0.816 | 0.833 |
+| Model                                         | 1h    | 4h    | 12h   | 24h   |
+| --------------------------------------------- | ----- | ----- | ----- | ----- |
+| v1 (frozen)                                   | 0.760 | 0.789 | 0.816 | 0.833 |
 | `liquidus train` (refit, Hyperliquid prior) | 0.760 | 0.789 | 0.816 | 0.833 |
-| `liquidus train --no-hl-prior` | 0.760 | 0.787 | 0.813 | 0.830 |
+| `liquidus train --no-hl-prior`              | 0.760 | 0.787 | 0.813 | 0.830 |
 
 Without the Hyperliquid prior the model loses up to 0.0034 R² and needs 22 instead of 8 free weights per
 side. Its long side also moves weight into the long-lived class (46 % instead of 20 %): liquidation data
