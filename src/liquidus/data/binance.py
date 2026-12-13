@@ -191,8 +191,22 @@ def open_interest(symbol: str, start: dt.date, end: dt.date) -> pd.DataFrame:
     return df.drop_duplicates("t", keep="last").sort_values("t").reset_index(drop=True)
 
 
+def listing_date(symbol: str) -> dt.date | None:
+    """First UTC day with a daily candle (one REST call), or None if Binance does not answer."""
+    q = urllib.parse.urlencode({"symbol": symbol, "interval": "1d", "startTime": 0, "limit": 1})
+    try:
+        rows = json.loads(_http(f"{REST}/fapi/v1/klines?{q}") or b"[]")
+    except (RuntimeError, ValueError, urllib.error.URLError):
+        return None
+    return dt.datetime.fromtimestamp(rows[0][0] // 1000, dt.UTC).date() if rows else None
+
+
 def update(symbol: str, start: dt.date, intervals: list[str], with_oi: bool = True) -> None:
     end = dt.datetime.now(dt.UTC).date()
+    listed = listing_date(symbol)
+    if listed and listed > start:          # don't probe the archive day by day for the years before listing
+        print(f"  {symbol} listed {listed}: starting there", flush=True)
+        start = listed
     for iv in intervals:
         merged, gaps = store.merge_save(klines(symbol, iv, start, end), SOURCE, symbol, "klines", INTERVALS[iv])
         print(f"  {symbol} klines {iv}: {len(merged)} rows, gaps: {len(gaps)}")
