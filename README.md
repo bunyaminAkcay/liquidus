@@ -2,13 +2,22 @@
 
 **A liquidation heatmap for crypto perpetual futures that is fitted to, and tested against, real liquidations.**
 
+**Try it live, free and without sign-up: [liquidus.app](https://liquidus.app)** – the hosted chart runs this model on
+the top 50 Binance perpetuals.
+
+[![BTC on liquidus.app: liquidation heatmap behind the candles, the map of the selected bar as a profile on the right, and the estimated liquidations if price moved to the cursor](docs/img/liquidus-app-btc-4h.png)](https://liquidus.app/chart?symbol=BTCUSDT&tf=4h)
+
+<sub>BTCUSDT 4h on liquidus.app. Brighter = more positions would be liquidated at that price (longs below, shorts
+above). The box shows, for the bar under the cursor, the reported and modelled liquidations and how much would be
+liquidated if price moved to the cursor; the bottom pane compares reported liquidations with the model hour by hour.</sub>
+
 Most liquidation heatmaps are drawn from assumptions (a few fixed leverage levels around recent prices) and
 are never checked. liquidus simulates where leveraged positions sit, learns the leverage structure from
 17 months of real liquidations on Binance, Bybit and OKX, and reports how much of the liquidations that
 actually happened it explains: on coins it was never fitted on, and against a price-only baseline. Every
-number in this README can be reproduced from public data with one command.
+validation number in this README can be reproduced from public data with one command.
 
-- Hosted chart: [liquidus.app](https://liquidus.app)
+- Hosted chart: [liquidus.app](https://liquidus.app) (more drawing tools and indicators than the local chart)
 - Method in detail: [whitepaper](docs/whitepaper.md)
 - License: [Elastic License 2.0](LICENSE) (source-available, free to self-host)
 
