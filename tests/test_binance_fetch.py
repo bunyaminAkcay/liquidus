@@ -26,3 +26,27 @@ def test_update_keeps_start_when_listing_unknown(monkeypatch):
     monkeypatch.setattr(binance.store, "merge_save", lambda *a, **k: ([], []))
     binance.update("XUSDT", dt.date(2019, 9, 1), ["5m"], with_oi=False)
     assert seen["start"] == dt.date(2019, 9, 1)
+
+
+def test_http_retries_after_read_timeout(monkeypatch):
+    calls = []
+
+    class Ok:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b"ok"
+
+    def urlopen(req, timeout):
+        calls.append(1)
+        if len(calls) == 1:
+            raise TimeoutError("The read operation timed out")
+        return Ok()
+
+    monkeypatch.setattr(binance.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(binance.time, "sleep", lambda s: None)
+    assert binance._http("https://example.invalid/x") == b"ok" and len(calls) == 2

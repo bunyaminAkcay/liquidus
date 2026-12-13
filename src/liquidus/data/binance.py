@@ -51,7 +51,7 @@ def _http(url: str) -> bytes | None:
                 time.sleep(2**attempt * 5)
                 continue
             raise
-        except urllib.error.URLError:
+        except OSError:                    # URLError, read timeouts, reset connections: retry
             time.sleep(2**attempt)
     raise RuntimeError(f"download failed: {url}")
 
